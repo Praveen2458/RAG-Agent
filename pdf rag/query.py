@@ -18,18 +18,23 @@ def ask_pdf(question: str, top_k: int = 3) -> str:
     results = collection.query(
         query_embeddings=q_vector,
         n_results=top_k,
-        include=["documents", "distances"],
+        include=["documents", "metadatas", "distances"],
     )
 
     chunks = results["documents"][0]
+    metadatas = results["metadatas"][0]
     distances = results["distances"][0]
 
     print("\nTop Matches")
-    for chunk, dist in zip(chunks, distances):
-        print(f" [similarity: {1 - dist:.3f}] {chunk[:100]}...")
+    formatted_chunks = []
+    for chunk, meta, dist in zip(chunks, metadatas, distances):
+        source = meta.get("source", "unknown")
+        page = meta.get("page", "?")
+        print(f" [similarity: {1 - dist:.3f}] [{source}, Page {page}] {chunk[:100]}...")
+        formatted_chunks.append(f"[{source}, page {page}]\n{chunk}")
 
-    context = "\n\n".join(chunks)
-    prompt = f"""Answer the question using ONLY the context below.
+    context = "\n\n".join(formatted_chunks)
+    prompt = f"""Answer the question using ONLY the context below. Cite page numbers like (Page 3) for every claim.
     If the answer is not in the context, say "I cannot find that in the provided document."
     Context:{context}
     Question:{question}"""   
