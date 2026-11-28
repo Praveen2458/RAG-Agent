@@ -34,8 +34,8 @@ def ask_pdf(question: str, top_k: int = 3) -> str:
         formatted_chunks.append(f"[{source}, page {page}]\n{chunk}")
 
     context = "\n\n".join(formatted_chunks)
-    prompt = f"""Answer the question using ONLY the context below. Cite page numbers like (Page 3) for every claim.
-    If the answer is not in the context, say "I cannot find that in the provided document."
+    prompt = f"""Answer the question using ONLY the context below. Cite both the file name and page number like (attention.pdf, Page 3) for every claim.
+    If the answer is not in the context, say "I cannot find that in the provided documents."
     Context:{context}
     Question:{question}"""   
 

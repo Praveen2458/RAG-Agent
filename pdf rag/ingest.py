@@ -27,14 +27,21 @@ def chunk_text(text: str, chunk_size: int = 200, overlap: int = 40) -> list[str]
     return chunks  
 
 if __name__ == "__main__":
-    pdf_file = Path(__file__).with_name("notes.pdf")
-    print("1. Extracting and chunking PDF by page...")
-    chunks, metadatas = load_and_chunk_pdf(pdf_file, chunk_size=200, overlap=40)
-    print(f" Created {len(chunks)} chunks across pages")
+    pdfs_dir = Path(__file__).with_name("pdfs")
+    all_chunks, all_metadatas = [], []
 
-    print("2. Generating embeddings")
+    print("1. Scanning and chunking PDFs...")
+    for pdf_file in sorted(pdfs_dir.glob("*.pdf")):
+        chunks, metadatas = load_and_chunk_pdf(pdf_file, chunk_size=200, overlap=40)
+        print(f"  - {pdf_file.name}: {len(chunks)} chunks")
+        all_chunks.extend(chunks)
+        all_metadatas.extend(metadatas)
+
+    print(f"2. Generating embeddings for {len(all_chunks)} total chunks...")
     embedder = SentenceTransformer("all-MiniLM-L6-v2")
-    embeddings = embedder.encode(chunks).tolist()
+    if not all_chunks:
+        raise SystemExit(f"No PDFs found in {pdfs_dir}")
+    embeddings = embedder.encode(all_chunks).tolist()
 
     print("3. Saving to ChromaDB with metadata...")
     db_path = str(Path(__file__).with_name("rag_db"))
@@ -52,9 +59,9 @@ if __name__ == "__main__":
     )
 
     collection.upsert(
-        ids=[f"chunk_{i}" for i in range(len(chunks))],
-        documents=chunks,
+        ids=[f"chunk_{i}" for i in range(len(all_chunks))],
+        documents=all_chunks,
         embeddings=embeddings,
-        metadatas=metadatas, 
+        metadatas=all_metadatas, 
     )
-    print("Done! Saved chunks + page metadata to ./rag_db")
+    print("Done! Saved multiple PDFs to chunks with page metadata to ./rag_db")
