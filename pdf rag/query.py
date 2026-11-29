@@ -2,7 +2,7 @@ from pathlib import Path
 import chromadb
 from dotenv import load_dotenv
 from google import genai
-from sentence_transformers import SentenceTransformer
+from sentence_transformers import SentenceTransformer, CrossEncoder
 
 load_dotenv()
 
@@ -11,26 +11,35 @@ chroma_client = chromadb.PersistentClient(path=db_path)
 collection = chroma_client.get_collection(name="pdf_notes")
 
 embedder = SentenceTransformer("all-MiniLM-L6-v2")
+reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L6-v2")
 llm_client = genai.Client()
 
-def ask_pdf(question: str, top_k: int = 3) -> str:
+def ask_pdf(question: str, top_k: int = 3, fetch_k: int = 15) -> str:
     q_vector = embedder.encode([question]).tolist()
     results = collection.query(
         query_embeddings=q_vector,
-        n_results=top_k,
-        include=["documents", "metadatas", "distances"],
+        n_results=fetch_k,
+        include=["documents", "metadatas"],
     )
 
     chunks = results["documents"][0]
     metadatas = results["metadatas"][0]
-    distances = results["distances"][0]
 
-    print("\nTop Matches")
+    pairs = [(question, chunk) for chunk in chunks]
+    rerank_scores = reranker.predict(pairs)
+
+    ranked = sorted(
+        zip(rerank_scores, chunks, metadatas),
+        key=lambda item: item[0],
+        reverse=True,
+    )[:top_k]
+
+    print("\n Reranked Top Matches")
     formatted_chunks = []
-    for chunk, meta, dist in zip(chunks, metadatas, distances):
+    for score, chunk, meta in ranked:
         source = meta.get("source", "unknown")
         page = meta.get("page", "?")
-        print(f" [similarity: {1 - dist:.3f}] [{source}, Page {page}] {chunk[:100]}...")
+        print(f" [rerank: {score:.3f}] [{source}, Page {page}] {chunk[:100]}...")
         formatted_chunks.append(f"[{source}, page {page}]\n{chunk}")
 
     context = "\n\n".join(formatted_chunks)
