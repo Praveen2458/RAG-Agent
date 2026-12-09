@@ -12,3 +12,6 @@ rag_db/
 
 #sample data
 data.txt
+
+# Generated evaluation outputs
+eval_part1.json

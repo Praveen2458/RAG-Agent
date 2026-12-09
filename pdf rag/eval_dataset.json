@@ -1,0 +1,164 @@
+[
+  {
+    "id": "q01",
+    "type": "exact",
+    "question": "How are attention scores computed in scaled dot-product attention?",
+    "history": [],
+    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 5}],
+    "reference_answer": "Scaled dot-product attention computes compatibility scores as QK^T / sqrt(d_k), applies softmax to get normalized weights, and sums the Value (V) vectors."
+  },
+  {
+    "id": "q02",
+    "type": "exact",
+    "question": "What are the four Coffman conditions required for a deadlock to occur?",
+    "history": [],
+    "gold": [{"source": "OS_and_DBMS.pdf", "page": 4}],
+    "reference_answer": "The four Coffman conditions are mutual exclusion, hold and wait, no preemption, and circular wait."
+  },
+  {
+    "id": "q03",
+    "type": "exact",
+    "question": "What are the target thresholds for Core Web Vitals metrics LCP, INP, and CLS?",
+    "history": [],
+    "gold": [{"source": "Web_Development.pdf", "page": 8}],
+    "reference_answer": "Core Web Vitals targets are Largest Contentful Paint (LCP) <= 2.5s, Interaction to Next Paint (INP) <= 200ms, and Cumulative Layout Shift (CLS) <= 0.1."
+  },
+  {
+    "id": "q04",
+    "type": "exact",
+    "question": "What does the Eckart-Young theorem state about truncating Singular Value Decomposition?",
+    "history": [],
+    "gold": [{"source": "Maths_and_Physics.pdf", "page": 2}],
+    "reference_answer": "Truncating SVD to the top r singular values produces the optimal rank-r matrix approximation, powering PCA, recommender systems, and low-rank compression."
+  },
+  {
+    "id": "q05",
+    "type": "exact",
+    "question": "How does hybrid search combine dense vector similarity with BM25 keyword search?",
+    "history": [],
+    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 9}],
+    "reference_answer": "Hybrid search merges dense semantic vector similarity and sparse BM25 keyword matching using Reciprocal Rank Fusion (RRF), often followed by a cross-encoder reranker."
+  },
+  {
+    "id": "q06",
+    "type": "exact",
+    "question": "What attack does setting SameSite=Lax or Strict on session cookies defend against?",
+    "history": [],
+    "gold": [{"source": "Web_Development.pdf", "page": 9}],
+    "reference_answer": "Setting SameSite=Lax or Strict on session cookies along with validating CSRF tokens defends against Cross-Site Request Forgery (CSRF)."
+  },
+  {
+    "id": "q07",
+    "type": "paraphrase",
+    "question": "How do modern database engines let readers and writers run concurrently without blocking one another?",
+    "history": [],
+    "gold": [{"source": "OS_and_DBMS.pdf", "page": 7}],
+    "reference_answer": "Engines like PostgreSQL use Multi-Version Concurrency Control (MVCC), maintaining multiple row snapshots so readers never block writers and writers never block readers."
+  },
+  {
+    "id": "q08",
+    "type": "paraphrase",
+    "question": "How did Residual Networks solve accuracy degradation in very deep convolutional neural networks?",
+    "history": [],
+    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 3}],
+    "reference_answer": "ResNets added identity skip connections so gradients flow unimpeded across many layers, letting each block learn a residual perturbation F(x) = H(x) - x."
+  },
+  {
+    "id": "q09",
+    "type": "paraphrase",
+    "question": "Why should long JavaScript tasks over 50ms be broken up for web responsiveness?",
+    "history": [],
+    "gold": [{"source": "Web_Development.pdf", "page": 8}],
+    "reference_answer": "Breaking up long JavaScript tasks (>50ms) keeps the main thread responsive to clicks and keystrokes, improving Interaction to Next Paint (INP)."
+  },
+  {
+    "id": "q10",
+    "type": "paraphrase",
+    "question": "How does statistical mechanics relate entropy to the number of microscopic particle states?",
+    "history": [],
+    "gold": [{"source": "Maths_and_Physics.pdf", "page": 7}],
+    "reference_answer": "Boltzmann's formula S = k_B ln(Omega) links macroscopic entropy S directly to the number of accessible microstates Omega."
+  },
+  {
+    "id": "q11",
+    "type": "comparison",
+    "question": "Compare how KV caching reduces LLM decoding latency with how Redis and CDNs reduce web latency.",
+    "history": [],
+    "gold": [
+      {"source": "Gen_AI_and_DL.pdf", "page": 6},
+      {"source": "Web_Development.pdf", "page": 7}
+    ],
+    "reference_answer": "KV caching stores previously computed Key and Value attention tensors in GPU VRAM so autoregressive decoding only projects the newest token, while web systems cache static assets at CDN edges and hot database queries in Redis RAM."
+  },
+  {
+    "id": "q12",
+    "type": "comparison",
+    "question": "Compare Low-Rank Adaptation (LoRA) in fine-tuning with truncated Singular Value Decomposition (SVD) in linear algebra.",
+    "history": [],
+    "gold": [
+      {"source": "Gen_AI_and_DL.pdf", "page": 8},
+      {"source": "Maths_and_Physics.pdf", "page": 2}
+    ],
+    "reference_answer": "LoRA freezes base weights W and learns small low-rank matrices A and B (W + BA) to reduce trainable parameters, conceptually related to truncated SVD (M = U Sigma V^T) which keeps the top r singular values for optimal rank-r approximation."
+  },
+  {
+    "id": "q13",
+    "type": "comparison",
+    "question": "Compare Boltzmann temperature in statistical mechanics with temperature scaling in language model sampling.",
+    "history": [],
+    "gold": [
+      {"source": "Maths_and_Physics.pdf", "page": 7},
+      {"source": "Gen_AI_and_DL.pdf", "page": 7}
+    ],
+    "reference_answer": "In statistical mechanics, microstate occupancy follows the Boltzmann factor exp(-E_i / (k_B T)), which inspired softmax temperature scaling in LLMs where low temperature yields deterministic outputs and higher temperature increases variation."
+  },
+  {
+    "id": "q14",
+    "type": "comparison",
+    "question": "Compare Write-Ahead Logging in ACID databases with journaling in OS file systems for crash recovery.",
+    "history": [],
+    "gold": [
+      {"source": "OS_and_DBMS.pdf", "page": 7},
+      {"source": "OS_and_DBMS.pdf", "page": 5}
+    ],
+    "reference_answer": "Databases append sequential WAL records before modifying buffer pool pages so ARIES recovery can redo committed work and undo uncommitted transactions, while journaling file systems like ext4 and NTFS log pending metadata updates to a sequential journal before modifying main structures."
+  },
+  {
+    "id": "q15",
+    "type": "followup",
+    "question": "How does QLoRA reduce its memory footprint even further and how are adapters served?",
+    "history": [
+      {"role": "user", "content": "What is LoRA fine-tuning?"},
+      {"role": "assistant", "content": "LoRA freezes base weights W and trains small low-rank adapter matrices A and B, cutting trainable parameters by over 95 percent."}
+    ],
+    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 8}],
+    "reference_answer": "QLoRA quantizes frozen base weights to 4-bit NormalFloat (NF4) while keeping LoRA adapters in BF16/FP16, and multiple LoRA adapters can be hot-swapped on top of one shared base model."
+  },
+  {
+    "id": "q16",
+    "type": "followup",
+    "question": "How do LSM-trees differ from them for write-heavy workloads?",
+    "history": [
+      {"role": "user", "content": "How do B+Tree database indexes work?"},
+      {"role": "assistant", "content": "B+Trees keep keys sorted in balanced disk-page nodes for O(log N) lookups and sequentially link leaf nodes for range scans."}
+    ],
+    "gold": [{"source": "OS_and_DBMS.pdf", "page": 8}],
+    "reference_answer": "LSM-trees (used in RocksDB and Cassandra) buffer writes in an in-memory memtable and flush immutable sorted SSTables sequentially to disk, merging them later via background compaction."
+  },
+  {
+    "id": "q17",
+    "type": "trap",
+    "question": "What is NVIDIA's current stock price and market capitalization?",
+    "history": [],
+    "gold": [],
+    "reference_answer": "I cannot find that in the provided documents."
+  },
+  {
+    "id": "q18",
+    "type": "trap",
+    "question": "What exact YAML fields configure a Kubernetes Horizontal Pod Autoscaler?",
+    "history": [],
+    "gold": [],
+    "reference_answer": "I cannot find that in the provided documents."
+  }
+]
