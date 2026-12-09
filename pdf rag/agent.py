@@ -39,7 +39,7 @@ def is_abstention(answer: str) -> bool:
 class AgentConfig:
     # CrossEncoder confidence gate. Scale depends on sentence-transformers version
     # (raw logits vs 0-1 sigmoid) -> CALIBRATE with evaluate.py (answerable vs trap scores).
-    min_rerank_score: float = 0.0
+    min_rerank_score: float = -1.5
     max_retries: int = 1           # bounded rewrite/re-retrieve loop
     max_sub_queries: int = 3
     per_query_k: int = 4           # reranked chunks kept per sub-query

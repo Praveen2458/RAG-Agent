@@ -14,4 +14,4 @@ rag_db/
 data.txt
 
 # Generated evaluation outputs
-eval_part1.json
+results/
