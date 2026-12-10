@@ -1,12 +1,15 @@
+import logging
 from pathlib import Path
 import re
 
 import chromadb
 from dotenv import load_dotenv
 from google import genai
-from google.genai import errors
+from google.genai import errors, types
 from rank_bm25 import BM25Okapi
 from sentence_transformers import CrossEncoder, SentenceTransformer
+
+logger = logging.getLogger(__name__)
 
 
 def tokenize(text: str) -> list[str]:
@@ -25,8 +28,8 @@ class RAGEngine:
         rerank_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2",
         llm_models: tuple[str, ...] = (
             "gemini-3.5-flash-lite",
-            "gemini-3.8-flash",
-            "gemini-3.1-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.6-flash",
         ),
     ) -> None:
         load_dotenv()
@@ -189,6 +192,9 @@ class RAGEngine:
         self, question: str, ranked: list[tuple[float, str, dict]]
     ) -> str:
         """Build a grounded citation prompt and call Gemini with fallback on API errors."""
+        if not self.llm_models:
+            raise ValueError("llm_models must not be empty")
+
         formatted_chunks = []
         for _, chunk, meta in ranked:
             source = (meta or {}).get("source", "unknown")
@@ -204,15 +210,20 @@ class RAGEngine:
             f"Question: {question}"
         )
 
+        config = types.GenerateContentConfig(temperature=0.0)
         last_error: Exception | None = None
         for model_name in self.llm_models:
             try:
                 response = self.llm_client.models.generate_content(
                     model=model_name,
                     contents=prompt,
+                    config=config,
                 )
                 return response.text
             except errors.APIError as err:
+                logger.warning(
+                    "Gemini model %s failed (%s); falling back.", model_name, err
+                )
                 last_error = err
 
         raise last_error  # type: ignore[misc]
