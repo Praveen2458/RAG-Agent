@@ -2,151 +2,409 @@
   {
     "id": "q01",
     "type": "exact",
-    "question": "How are attention scores computed in scaled dot-product attention?",
+    "question": "What Adam optimizer hyperparameters and warmup steps were used to train the Transformer?",
     "history": [],
-    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 5}],
-    "reference_answer": "Scaled dot-product attention computes compatibility scores as QK^T / sqrt(d_k), applies softmax to get normalized weights, and sums the Value (V) vectors."
+    "gold": [
+      {
+        "source": "Attention Is All You Need.pdf",
+        "page": 7
+      }
+    ],
+    "reference_answer": "The Transformer used the Adam optimizer with beta1 = 0.9, beta2 = 0.98, epsilon = 10^-9, and warmup_steps = 4000."
   },
   {
     "id": "q02",
     "type": "exact",
-    "question": "What are the four Coffman conditions required for a deadlock to occur?",
+    "question": "What BLEU score and label smoothing value did the big Transformer achieve on WMT 2014 English-to-German?",
     "history": [],
-    "gold": [{"source": "OS_and_DBMS.pdf", "page": 4}],
-    "reference_answer": "The four Coffman conditions are mutual exclusion, hold and wait, no preemption, and circular wait."
+    "gold": [
+      {
+        "source": "Attention Is All You Need.pdf",
+        "page": 8
+      }
+    ],
+    "reference_answer": "The big Transformer achieved a BLEU score of 28.4 on WMT 2014 English-to-German, trained with label smoothing epsilon_ls = 0.1."
   },
   {
     "id": "q03",
     "type": "exact",
-    "question": "What are the target thresholds for Core Web Vitals metrics LCP, INP, and CLS?",
+    "question": "What pretrained backbone and parameter size does CRAG use for its retrieval evaluator?",
     "history": [],
-    "gold": [{"source": "Web_Development.pdf", "page": 8}],
-    "reference_answer": "Core Web Vitals targets are Largest Contentful Paint (LCP) <= 2.5s, Interaction to Next Paint (INP) <= 200ms, and Cumulative Layout Shift (CLS) <= 0.1."
+    "gold": [
+      {
+        "source": "Corrective Retrieval Augmented Generation (CRAG).pdf",
+        "page": 4
+      }
+    ],
+    "reference_answer": "CRAG initializes and fine-tunes T5-large as its lightweight retrieval evaluator, which has 0.77B parameters (compared to Self-RAG's 7B LLaMA-2 critic)."
   },
   {
     "id": "q04",
     "type": "exact",
-    "question": "What does the Eckart-Young theorem state about truncating Singular Value Decomposition?",
+    "question": "What three retrieval confidence actions are defined in CRAG's algorithm?",
     "history": [],
-    "gold": [{"source": "Maths_and_Physics.pdf", "page": 2}],
-    "reference_answer": "Truncating SVD to the top r singular values produces the optimal rank-r matrix approximation, powering PCA, recommender systems, and low-rank compression."
+    "gold": [
+      {
+        "source": "Corrective Retrieval Augmented Generation (CRAG).pdf",
+        "page": 5
+      }
+    ],
+    "reference_answer": "CRAG defines three confidence-triggered actions: Correct (score above the upper threshold), Incorrect (all scores below the lower threshold), and Ambiguous (intermediate scores combining internal refinement and external web search)."
   },
   {
     "id": "q05",
     "type": "exact",
-    "question": "How does hybrid search combine dense vector similarity with BM25 keyword search?",
+    "question": "On GPT-3 175B, how much did LoRA reduce training VRAM consumption and checkpoint size with r=4 on Wq and Wv?",
     "history": [],
-    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 9}],
-    "reference_answer": "Hybrid search merges dense semantic vector similarity and sparse BM25 keyword matching using Reciprocal Rank Fusion (RRF), often followed by a cross-encoder reranker."
+    "gold": [
+      {
+        "source": "LoRA- Low-Rank Adaptation of Large Language Models.pdf",
+        "page": 5
+      }
+    ],
+    "reference_answer": "On GPT-3 175B, LoRA reduced training VRAM consumption from 1.2TB to 350GB and reduced checkpoint size by roughly 10,000x (from 350GB to 35MB) with r = 4 on Wq and Wv."
   },
   {
     "id": "q06",
     "type": "exact",
-    "question": "What attack does setting SameSite=Lax or Strict on session cookies defend against?",
+    "question": "How many bits per parameter does Double Quantization save, and what blocksizes are used for W and c2?",
     "history": [],
-    "gold": [{"source": "Web_Development.pdf", "page": 9}],
-    "reference_answer": "Setting SameSite=Lax or Strict on session cookies along with validating CSRF tokens defends against Cross-Site Request Forgery (CSRF)."
+    "gold": [
+      {
+        "source": "QLoRA- Efficient Finetuning of Quantized LLMs.pdf",
+        "page": 5
+      }
+    ],
+    "reference_answer": "Double Quantization saves 0.373 bits per parameter (reducing overhead from 0.5 to 0.127 bits), using a blocksize of 64 for NF4 weights W and a blocksize of 256 for FP8 second-level quantization constants c2."
   },
   {
     "id": "q07",
-    "type": "paraphrase",
-    "question": "How do modern database engines let readers and writers run concurrently without blocking one another?",
+    "type": "exact",
+    "question": "Which Wikipedia dump, chunk size, and FAISS index approximation were used in the RAG experiments?",
     "history": [],
-    "gold": [{"source": "OS_and_DBMS.pdf", "page": 7}],
-    "reference_answer": "Engines like PostgreSQL use Multi-Version Concurrency Control (MVCC), maintaining multiple row snapshots so readers never block writers and writers never block readers."
+    "gold": [
+      {
+        "source": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.pdf",
+        "page": 4
+      }
+    ],
+    "reference_answer": "The RAG experiments used the December 2018 Wikipedia dump split into disjoint 100-word chunks (21M documents total) and indexed with FAISS using a Hierarchical Navigable Small World (HNSW) approximation."
   },
   {
     "id": "q08",
-    "type": "paraphrase",
-    "question": "How did Residual Networks solve accuracy degradation in very deep convolutional neural networks?",
+    "type": "exact",
+    "question": "Which pretrained models serve as the retriever and generator in the original RAG paper?",
     "history": [],
-    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 3}],
-    "reference_answer": "ResNets added identity skip connections so gradients flow unimpeded across many layers, letting each block learn a residual perturbation F(x) = H(x) - x."
+    "gold": [
+      {
+        "source": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.pdf",
+        "page": 3
+      }
+    ],
+    "reference_answer": "The retriever uses a DPR bi-encoder initialized with BERT_BASE document and query encoders, and the generator uses BART-large (a 400M-parameter seq2seq transformer)."
   },
   {
     "id": "q09",
     "type": "paraphrase",
-    "question": "Why should long JavaScript tasks over 50ms be broken up for web responsiveness?",
+    "question": "Why would unscaled dot-product attention hurt gradient updates when key vectors are high-dimensional?",
     "history": [],
-    "gold": [{"source": "Web_Development.pdf", "page": 8}],
-    "reference_answer": "Breaking up long JavaScript tasks (>50ms) keeps the main thread responsive to clicks and keystrokes, improving Interaction to Next Paint (INP)."
+    "gold": [
+      {
+        "source": "Attention Is All You Need.pdf",
+        "page": 4
+      }
+    ],
+    "reference_answer": "For large d_k, dot products grow large in magnitude (with variance d_k), pushing softmax into regions with extremely small gradients; dividing by sqrt(d_k) counteracts this."
   },
   {
     "id": "q10",
     "type": "paraphrase",
-    "question": "How does statistical mechanics relate entropy to the number of microscopic particle states?",
+    "question": "How does the Transformer decoder stop earlier positions from peeking at future tokens during training?",
     "history": [],
-    "gold": [{"source": "Maths_and_Physics.pdf", "page": 7}],
-    "reference_answer": "Boltzmann's formula S = k_B ln(Omega) links macroscopic entropy S directly to the number of accessible microstates Omega."
+    "gold": [
+      {
+        "source": "Attention Is All You Need.pdf",
+        "page": 3
+      }
+    ],
+    "reference_answer": "The decoder modifies its self-attention sub-layer with masking to block positions from attending to subsequent positions, combined with offsetting output embeddings by one position."
   },
   {
     "id": "q11",
-    "type": "comparison",
-    "question": "Compare how KV caching reduces LLM decoding latency with how Redis and CDNs reduce web latency.",
+    "type": "paraphrase",
+    "question": "How does CRAG filter out noisy sentences inside a relevant document before generation?",
     "history": [],
     "gold": [
-      {"source": "Gen_AI_and_DL.pdf", "page": 6},
-      {"source": "Web_Development.pdf", "page": 7}
+      {
+        "source": "Corrective Retrieval Augmented Generation (CRAG).pdf",
+        "page": 6
+      }
     ],
-    "reference_answer": "KV caching stores previously computed Key and Value attention tensors in GPU VRAM so autoregressive decoding only projects the newest token, while web systems cache static assets at CDN edges and hot database queries in Redis RAM."
+    "reference_answer": "CRAG uses a decompose-then-recompose knowledge refinement step that segments retrieved documents into smaller knowledge strips, scores each strip with the fine-tuned evaluator, discards irrelevant ones, and concatenates the relevant strips in order."
   },
   {
     "id": "q12",
-    "type": "comparison",
-    "question": "Compare Low-Rank Adaptation (LoRA) in fine-tuning with truncated Singular Value Decomposition (SVD) in linear algebra.",
+    "type": "paraphrase",
+    "question": "Why does deploying LoRA in production add zero extra delay compared to sequential adapter layers?",
     "history": [],
     "gold": [
-      {"source": "Gen_AI_and_DL.pdf", "page": 8},
-      {"source": "Maths_and_Physics.pdf", "page": 2}
+      {
+        "source": "LoRA- Low-Rank Adaptation of Large Language Models.pdf",
+        "page": 4
+      }
     ],
-    "reference_answer": "LoRA freezes base weights W and learns small low-rank matrices A and B (W + BA) to reduce trainable parameters, conceptually related to truncated SVD (M = U Sigma V^T) which keeps the top r singular values for optimal rank-r approximation."
+    "reference_answer": "At deployment, the low-rank update BA can be explicitly added into the frozen weight matrix as W = W_0 + BA, so inference runs through the standard model architecture with no extra layers or latency."
   },
   {
     "id": "q13",
-    "type": "comparison",
-    "question": "Compare Boltzmann temperature in statistical mechanics with temperature scaling in language model sampling.",
+    "type": "paraphrase",
+    "question": "How does QLoRA prevent out-of-memory failures when sudden gradient checkpointing spikes happen on long sequences?",
     "history": [],
     "gold": [
-      {"source": "Maths_and_Physics.pdf", "page": 7},
-      {"source": "Gen_AI_and_DL.pdf", "page": 7}
+      {
+        "source": "QLoRA- Efficient Finetuning of Quantized LLMs.pdf",
+        "page": 5
+      }
     ],
-    "reference_answer": "In statistical mechanics, microstate occupancy follows the Boltzmann factor exp(-E_i / (k_B T)), which inspired softmax temperature scaling in LLMs where low temperature yields deterministic outputs and higher temperature increases variation."
+    "reference_answer": "QLoRA uses Paged Optimizers built on NVIDIA unified memory to automatically evict optimizer states to CPU RAM when GPU memory runs short and page them back into GPU memory during the optimizer update step."
   },
   {
     "id": "q14",
-    "type": "comparison",
-    "question": "Compare Write-Ahead Logging in ACID databases with journaling in OS file systems for crash recovery.",
+    "type": "paraphrase",
+    "question": "Why does the original RAG training procedure avoid updating the document encoder alongside the query encoder?",
     "history": [],
     "gold": [
-      {"source": "OS_and_DBMS.pdf", "page": 7},
-      {"source": "OS_and_DBMS.pdf", "page": 5}
+      {
+        "source": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.pdf",
+        "page": 4
+      }
     ],
-    "reference_answer": "Databases append sequential WAL records before modifying buffer pool pages so ARIES recovery can redo committed work and undo uncommitted transactions, while journaling file systems like ext4 and NTFS log pending metadata updates to a sequential journal before modifying main structures."
+    "reference_answer": "Updating the document encoder BERT_d during training is costly because it requires periodically rebuilding the entire 21M-document index like REALM, and keeping it fixed while fine-tuning only BERT_q and BART still yields strong performance."
   },
   {
     "id": "q15",
-    "type": "followup",
-    "question": "How does QLoRA reduce its memory footprint even further and how are adapters served?",
-    "history": [
-      {"role": "user", "content": "What is LoRA fine-tuning?"},
-      {"role": "assistant", "content": "LoRA freezes base weights W and trains small low-rank adapter matrices A and B, cutting trainable parameters by over 95 percent."}
+    "type": "comparison",
+    "question": "Compare which Transformer weight matrices LoRA adapts by default versus what QLoRA found necessary to match 16-bit full fine-tuning.",
+    "history": [],
+    "gold": [
+      {
+        "source": "LoRA- Low-Rank Adaptation of Large Language Models.pdf",
+        "page": 5
+      },
+      {
+        "source": "QLoRA- Efficient Finetuning of Quantized LLMs.pdf",
+        "page": 6
+      }
     ],
-    "gold": [{"source": "Gen_AI_and_DL.pdf", "page": 8}],
-    "reference_answer": "QLoRA quantizes frozen base weights to 4-bit NormalFloat (NF4) while keeping LoRA adapters in BF16/FP16, and multiple LoRA adapters can be hot-swapped on top of one shared base model."
+    "reference_answer": "The LoRA paper focuses on adapting attention weight matrices (often Wq and Wv) while freezing MLP modules, whereas QLoRA found that applying LoRA only to query and value attention matrices failed to match 16-bit full fine-tuning and that LoRA adapters on all linear transformer block layers are required."
   },
   {
     "id": "q16",
-    "type": "followup",
-    "question": "How do LSM-trees differ from them for write-heavy workloads?",
-    "history": [
-      {"role": "user", "content": "How do B+Tree database indexes work?"},
-      {"role": "assistant", "content": "B+Trees keep keys sorted in balanced disk-page nodes for O(log N) lookups and sequentially link leaf nodes for range scans."}
+    "type": "comparison",
+    "question": "Compare how standard LoRA and QLoRA differ in base weight storage precision and training memory footprint.",
+    "history": [],
+    "gold": [
+      {
+        "source": "LoRA- Low-Rank Adaptation of Large Language Models.pdf",
+        "page": 5
+      },
+      {
+        "source": "QLoRA- Efficient Finetuning of Quantized LLMs.pdf",
+        "page": 2
+      }
     ],
-    "gold": [{"source": "OS_and_DBMS.pdf", "page": 8}],
-    "reference_answer": "LSM-trees (used in RocksDB and Cassandra) buffer writes in an in-memory memtable and flush immutable sorted SSTables sequentially to disk, merging them later via background compaction."
+    "reference_answer": "Standard LoRA freezes unquantized base weights (cutting GPT-3 175B VRAM by ~2/3 from 1.2TB to 350GB), while QLoRA quantizes frozen base weights to 4-bit NormalFloat (NF4) with Double Quantization and dequantizes to 16-bit BFloat16 during computation, shrinking 65B fine-tuning memory from >780GB to <48GB."
   },
   {
     "id": "q17",
+    "type": "comparison",
+    "question": "Compare how standard RAG incorporates retrieved documents versus how CRAG evaluates and corrects retrieval before generation.",
+    "history": [],
+    "gold": [
+      {
+        "source": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.pdf",
+        "page": 3
+      },
+      {
+        "source": "Corrective Retrieval Augmented Generation (CRAG).pdf",
+        "page": 2
+      }
+    ],
+    "reference_answer": "Standard RAG concatenates top-K retrieved DPR passages directly into the BART generator and marginalizes over them without checking relevance, whereas CRAG scores retrieved documents with a T5-large retrieval evaluator to trigger Correct, Incorrect, or Ambiguous actions, refining internal strips and adding web search when retrieval is unreliable."
+  },
+  {
+    "id": "q18",
+    "type": "comparison",
+    "question": "Compare the static corpus indexed in the original RAG paper with how CRAG uses web search when local retrieval fails.",
+    "history": [],
+    "gold": [
+      {
+        "source": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.pdf",
+        "page": 4
+      },
+      {
+        "source": "Corrective Retrieval Augmented Generation (CRAG).pdf",
+        "page": 6
+      }
+    ],
+    "reference_answer": "Original RAG indexes a static December 2018 Wikipedia dump of 21M 100-word chunks in FAISS, whereas CRAG rewrites queries into search keywords and queries a commercial web search API (preferring authoritative sources like Wikipedia) whenever static corpus retrieval is Incorrect or Ambiguous."
+  },
+  {
+    "id": "q19",
+    "type": "comparison",
+    "question": "Compare the custom Transformer stack in Attention Is All You Need with the BART generator architecture used in RAG.",
+    "history": [],
+    "gold": [
+      {
+        "source": "Attention Is All You Need.pdf",
+        "page": 3
+      },
+      {
+        "source": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.pdf",
+        "page": 3
+      }
+    ],
+    "reference_answer": "Attention Is All You Need introduces an encoder-decoder Transformer with N = 6 encoder and decoder layers and d_model = 512, while RAG uses BART-large, a 400M-parameter pre-trained seq2seq transformer denoised across noising functions, as its parametric generator memory."
+  },
+  {
+    "id": "q20",
+    "type": "comparison",
+    "question": "Compare how the Transformer splits multi-head attention projections with how LoRA parameterizes updates to self-attention matrices.",
+    "history": [],
+    "gold": [
+      {
+        "source": "Attention Is All You Need.pdf",
+        "page": 4
+      },
+      {
+        "source": "LoRA- Low-Rank Adaptation of Large Language Models.pdf",
+        "page": 5
+      }
+    ],
+    "reference_answer": "Multi-head attention linearly projects queries, keys, and values h times into d_k and d_v dimensions in parallel, while LoRA treats each self-attention weight matrix (Wq, Wk, Wv, Wo) as a single d_model x d_model matrix and injects low-rank BA updates in parallel to frozen W0."
+  },
+  {
+    "id": "q21",
+    "type": "followup",
+    "question": "Why is the second one faster and more space-efficient in practice?",
+    "history": [
+      {
+        "role": "user",
+        "content": "What are the two most commonly used attention functions compared in Attention Is All You Need?"
+      },
+      {
+        "role": "assistant",
+        "content": "The paper compares additive attention and dot-product (multiplicative) attention."
+      }
+    ],
+    "gold": [
+      {
+        "source": "Attention Is All You Need.pdf",
+        "page": 4
+      }
+    ],
+    "reference_answer": "Dot-product attention is much faster and more space-efficient in practice because it can be implemented using highly optimized matrix multiplication code, unlike additive attention which uses a single-hidden-layer feed-forward network."
+  },
+  {
+    "id": "q22",
+    "type": "followup",
+    "question": "What does it do instead when all scores fall below the lower threshold or land in between?",
+    "history": [
+      {
+        "role": "user",
+        "content": "What happens in CRAG when a retrieved document scores above the upper confidence threshold?"
+      },
+      {
+        "role": "assistant",
+        "content": "CRAG triggers the Correct action and runs knowledge refinement on the internal retrieved documents."
+      }
+    ],
+    "gold": [
+      {
+        "source": "Corrective Retrieval Augmented Generation (CRAG).pdf",
+        "page": 5
+      }
+    ],
+    "reference_answer": "When all scores fall below the lower threshold, CRAG marks retrieval as Incorrect and triggers web search for external knowledge; when scores fall in between, it triggers Ambiguous and combines both internal knowledge refinement and external web search."
+  },
+  {
+    "id": "q23",
+    "type": "followup",
+    "question": "How is that update scaled afterward, and what does tuning the scaling constant correspond to?",
+    "history": [
+      {
+        "role": "user",
+        "content": "How does LoRA initialize matrices A and B?"
+      },
+      {
+        "role": "assistant",
+        "content": "LoRA initializes matrix A with a random Gaussian distribution and matrix B with zeros so BA starts at zero."
+      }
+    ],
+    "gold": [
+      {
+        "source": "LoRA- Low-Rank Adaptation of Large Language Models.pdf",
+        "page": 4
+      }
+    ],
+    "reference_answer": "LoRA scales the update Delta_W x by alpha / r, where alpha is a constant in r; when optimizing with Adam, tuning alpha is roughly equivalent to tuning the learning rate, so alpha is set to the first r tried and not retuned when varying r."
+  },
+  {
+    "id": "q24",
+    "type": "followup",
+    "question": "How does the second variant differ from the first when generating each token of an output sequence?",
+    "history": [
+      {
+        "role": "user",
+        "content": "What two probabilistic RAG variants are introduced by Lewis et al.?"
+      },
+      {
+        "role": "assistant",
+        "content": "The paper introduces RAG-Sequence and RAG-Token."
+      }
+    ],
+    "gold": [
+      {
+        "source": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.pdf",
+        "page": 3
+      }
+    ],
+    "reference_answer": "Unlike RAG-Sequence which uses the same retrieved document to generate the entire sequence, RAG-Token can draw a different latent document for each target token and marginalize at every step, allowing it to combine content from several documents."
+  },
+  {
+    "id": "q25",
+    "type": "trap",
+    "question": "What is the exact loss function equation used in Direct Preference Optimization (DPO)?",
+    "history": [],
+    "gold": [],
+    "reference_answer": "I cannot find that in the provided documents."
+  },
+  {
+    "id": "q26",
+    "type": "trap",
+    "question": "How does FlashAttention-2 partition work across GPU warps to reduce non-matmul FLOPs?",
+    "history": [],
+    "gold": [],
+    "reference_answer": "I cannot find that in the provided documents."
+  },
+  {
+    "id": "q27",
+    "type": "trap",
+    "question": "What is the maximum context window length of Llama 3.1 405B?",
+    "history": [],
+    "gold": [],
+    "reference_answer": "I cannot find that in the provided documents."
+  },
+  {
+    "id": "q28",
+    "type": "trap",
+    "question": "How does Mixtral 8x7B route each token across its sparse Mixture-of-Experts layers?",
+    "history": [],
+    "gold": [],
+    "reference_answer": "I cannot find that in the provided documents."
+  },
+  {
+    "id": "q29",
     "type": "trap",
     "question": "What is NVIDIA's current stock price and market capitalization?",
     "history": [],
@@ -154,7 +412,7 @@
     "reference_answer": "I cannot find that in the provided documents."
   },
   {
-    "id": "q18",
+    "id": "q30",
     "type": "trap",
     "question": "What exact YAML fields configure a Kubernetes Horizontal Pod Autoscaler?",
     "history": [],
