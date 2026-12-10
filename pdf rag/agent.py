@@ -16,6 +16,7 @@ Memory: the caller owns the chat history (e.g. st.session_state) and passes it t
 from __future__ import annotations
 
 import json
+import logging
 import operator
 import re
 import time
@@ -27,6 +28,7 @@ from langgraph.graph import END, START, StateGraph
 
 from rag_engine import RAGEngine
 
+logger = logging.getLogger(__name__)
 ABSTAIN_MESSAGE = "I cannot find that in the provided documents."
 
 
@@ -37,9 +39,8 @@ def is_abstention(answer: str) -> bool:
 
 @dataclass
 class AgentConfig:
-    # CrossEncoder confidence gate. Scale depends on sentence-transformers version
-    # (raw logits vs 0-1 sigmoid) -> CALIBRATE with evaluate.py (answerable vs trap scores).
-    min_rerank_score: float = -1.5
+    # CrossEncoder confidence gate calibrated on eval_part1_1 (in-domain traps <= -2.567).
+    min_rerank_score: float = -2.0
     max_retries: int = 1           # bounded rewrite/re-retrieve loop
     max_sub_queries: int = 3
     per_query_k: int = 4           # reranked chunks kept per sub-query
@@ -55,6 +56,7 @@ class AgentState(TypedDict, total=False):
     intent: str                          # chitchat | single | comparison
     sub_queries: list[str]
     pending: list[str]                   # sub-queries still to retrieve
+    rewrite_origins: dict[str, str]      # {rewritten_query: original_query}
     hits_by_query: dict[str, list[dict]]
     weak: list[str]                      # sub-queries below the confidence gate
     attempt: int
@@ -92,6 +94,8 @@ class RAGAgent:
     # ------------------------------------------------------------------ helpers
     def _llm(self, prompt: str, json_mode: bool = False) -> str:
         """Gemini call reusing the engine's client + model fallback chain."""
+        if not self.engine.llm_models:
+            raise ValueError("llm_models must not be empty")
         cfg = types.GenerateContentConfig(
             temperature=0.0,
             response_mime_type="application/json" if json_mode else None,
@@ -104,11 +108,22 @@ class RAGAgent:
                 )
                 return resp.text or ""
             except errors.APIError as err:
+                logger.warning(
+                    "Agent LLM model %s failed (%s); falling back.", model, err
+                )
                 last = err
         raise last  # type: ignore[misc]
 
     def _sources(self) -> list[str]:
         return sorted({(m or {}).get("source", "unknown") for m in self.engine.all_metas})
+
+    def _strip_filenames(self, query: str) -> str:
+        """Remove any .pdf filenames from search sub-queries."""
+        cleaned = query
+        for src in self._sources():
+            cleaned = re.sub(re.escape(src), " ", cleaned, flags=re.I)
+        cleaned = re.sub(r"\b[\w\-.]+\.pdf\b", " ", cleaned, flags=re.I)
+        return re.sub(r"\s+", " ", cleaned).strip(" ,;:-")
 
     def _trim_history(self, history: list[dict] | None) -> list[dict]:
         return [
@@ -154,8 +169,15 @@ class RAGAgent:
             key = (h["source"], h["page"])
             if key in seen:
                 continue
-            pattern = rf"{re.escape(str(h['source']))}\s*,\s*pages?\s*{h['page']}\b"
-            if re.search(pattern, answer, flags=re.I):
+            source_pat = re.escape(str(h["source"]))
+            group_pat = (
+                rf"{source_pat}\s*,\s*(?:pages?|pp?\.?)\s*"
+                r"([0-9]+(?:\s*(?:,|&|\band\b)\s*[0-9]+)*)"
+            )
+            cited_pages: set[str] = set()
+            for match in re.finditer(group_pat, answer or "", flags=re.I):
+                cited_pages.update(re.findall(r"\d+", match.group(1)))
+            if str(h["page"]) in cited_pages:
                 seen.add(key)
                 out.append(
                     {
@@ -202,15 +224,22 @@ class RAGAgent:
             '- intent "single": everything else (DEFAULT whenever unsure; any factual question is "single")\n'
             f'For "comparison", give one self-contained sub-query per entity/document (max {n}). '
             'For "single", give exactly one keyword-rich sub-query.\n'
+            "- NEVER include .pdf filenames inside sub_queries (filenames live in metadata, not chunk text, "
+            "so including them hurts BM25, vector search, and reranking).\n"
             'Return JSON only: {"intent": "...", "sub_queries": ["..."]}\n\n'
             f"Question: {q}"
         )
-        intent, subs = "single", [q]
+        fallback_q = self._strip_filenames(q) or q
+        intent, subs = "single", [fallback_q]
         try:
             data = _parse_json(self._llm(prompt, json_mode=True)) or {}
             cand_intent = str(data.get("intent", "single")).lower()
-            cand_subs = [s.strip() for s in data.get("sub_queries", []) if isinstance(s, str) and s.strip()]
-            cand_subs = list(dict.fromkeys(cand_subs))[:n]
+            raw_subs = [
+                self._strip_filenames(s)
+                for s in data.get("sub_queries", [])
+                if isinstance(s, str) and s.strip()
+            ]
+            cand_subs = list(dict.fromkeys(s for s in raw_subs if s))[:n]
             if cand_intent in {"chitchat", "single", "comparison"}:
                 intent = cand_intent
             if cand_subs:
@@ -225,14 +254,34 @@ class RAGAgent:
             "intent": intent,
             "sub_queries": subs,
             "pending": subs,
+            "rewrite_origins": {},
             "trace": [_step("plan", f"intent={intent}; {len(subs)} sub-quer{'y' if len(subs)==1 else 'ies'}", intent=intent, sub_queries=subs)],
         }
 
     def _retrieve(self, state: AgentState) -> dict:
         hits = dict(state.get("hits_by_query") or {})
+        origins = dict(state.get("rewrite_origins") or {})
+        sub_queries = list(state.get("sub_queries") or [])
         steps = []
         for q in state["pending"]:
             res = self.engine.retrieve(q, top_k=self.cfg.per_query_k, fetch_k=self.cfg.fetch_k)
+            old_q = origins.get(q)
+            if old_q and old_q in hits:
+                old_best = self._best(hits[old_q])
+                new_best = self._best(res)
+                if old_best > new_best:
+                    sub_queries = [old_q if sq == q else sq for sq in sub_queries]
+                    steps.append(
+                        _step(
+                            "retrieve",
+                            f"'{q}' scored {new_best:.3f} < original '{old_q}' ({old_best:.3f}); kept original",
+                            query=old_q,
+                            kept_original=True,
+                        )
+                    )
+                    continue
+                hits.pop(old_q, None)
+
             hits[q] = res
             top = res[0] if res else None
             steps.append(
@@ -244,7 +293,14 @@ class RAGAgent:
                     results=[{"source": r["source"], "page": r["page"], "score": round(r["score"], 3)} for r in res],
                 )
             )
-        return {"hits_by_query": hits, "pending": [], "trace": steps}
+        sub_queries = list(dict.fromkeys(sub_queries))
+        return {
+            "sub_queries": sub_queries,
+            "hits_by_query": hits,
+            "pending": [],
+            "rewrite_origins": {},
+            "trace": steps,
+        }
 
     def _grade(self, state: AgentState) -> dict:
         thr = self.cfg.min_rerank_score
@@ -292,11 +348,13 @@ class RAGAgent:
 
         hits = dict(state["hits_by_query"])
         new_subs = []
+        origins: dict[str, str] = {}
         for q in subs:
             if q in mapping:
                 new_q = mapping[q]
                 if new_q.lower() != q.lower():
-                    hits.pop(q, None)
+                    if new_q not in hits:
+                        origins[new_q] = q
                     new_subs.append(new_q)
                 else:
                     new_subs.append(q)
@@ -307,6 +365,7 @@ class RAGAgent:
         return {
             "sub_queries": new_subs,
             "pending": pending,
+            "rewrite_origins": origins,
             "hits_by_query": hits,
             "attempt": state.get("attempt", 0) + 1,
             "trace": [_step("rewrite", f"retry {state.get('attempt', 0) + 1}: {mapping}", mapping=mapping)],
