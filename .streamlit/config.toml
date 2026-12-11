@@ -1,2 +1,25 @@
 [server]
 maxUploadSize = 20
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#7C5CFF"
+backgroundColor = "#0B0D12"
+secondaryBackgroundColor = "#141821"
+textColor = "#E6E8EE"
+borderColor = "#23293A"
+linkColor = "#A794FF"
+font = "sans serif"
+baseRadius = "14px"
+buttonRadius = "10px"
+
+[theme.sidebar]
+backgroundColor = "#111520"
+secondaryBackgroundColor = "#191F2E"
+textColor = "#E6E8EE"
+borderColor = "#252C3F"
+primaryColor = "#7C5CFF"
+linkColor = "#A794FF"

@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import copy
+import html
 import logging
 import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 import uuid
 
 import chromadb
@@ -24,9 +26,15 @@ from ingest import ingest_pdf  # noqa: E402
 from rag_engine import RAGEngine  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 load_dotenv()
 
-LLM_MODELS = ("gemini-3.5-flash", "gemini-3.5-flash-lite")
+# Editable metadata & model configuration
+AUTHOR_NAME = "Naga Sai Praveen"
+GITHUB_URL = "https://github.com/Praveen2458/RAG-Agent"
+LLM_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+
 MAX_QUESTIONS_PER_SESSION = 20
 MAX_UPLOAD_FILES = 5
 MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
@@ -44,13 +52,44 @@ EXAMPLE_QUESTIONS = [
     ("What three actions does CRAG take based on retrieval confidence?", None),
     ("Compare how standard LoRA and QLoRA differ in base weight precision and memory footprint.", None),
     ("Why does the Transformer scale dot-product attention by 1/sqrt(d_k)?", None),
-    ("What is the exact loss function of DPO?", "Trap question: should abstain"),
+    ("What is the exact loss function of DPO?", "trap"),
 ]
+
+STEP_BADGE_CLASSES = {
+    "condense": "rag-step-condense",
+    "plan": "rag-step-plan",
+    "retrieve": "rag-step-retrieve",
+    "grade": "rag-step-grade",
+    "rewrite": "rag-step-rewrite",
+    "generate": "rag-step-generate",
+    "abstain": "rag-step-abstain",
+    "chitchat": "rag-step-chitchat",
+}
+
+
+def load_css() -> None:
+    """Inject the custom SaaS stylesheet once per run."""
+    css_path = APP_DIR / "assets" / "style.css"
+    if css_path.exists():
+        css = css_path.read_text(encoding="utf-8")
+        st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
 def _short_name(filename: str) -> str:
     """Return short display name for sample papers or filename stem for uploads."""
     return SAMPLE_LABELS.get(filename, Path(filename).stem)
+
+
+def _shorten_display_filenames(text: str, sources: list[str] | None = None) -> str:
+    """Replace full PDF filenames with short display names for rendering only."""
+    candidates = set(SAMPLE_LABELS)
+    if sources:
+        candidates.update(s for s in sources if s)
+    out = text
+    for fname in sorted(candidates, key=len, reverse=True):
+        if fname in out:
+            out = out.replace(fname, _short_name(fname))
+    return out
 
 
 def _trim_snippet(text: str, max_chars: int = 180) -> str:
@@ -208,124 +247,267 @@ def _doc_chunk_counts(engine: RAGEngine) -> dict[str, int]:
     return counts
 
 
-def setup_screen(base: RAGEngine) -> None:
-    """Render Stage 1: sample-paper quickstart or custom PDF upload & ingestion."""
-    st.title("RAG-Agent")
-    st.write(
-        "Ask questions across research PDFs with hybrid search, reranking, "
-        "and a self-correcting LangGraph agent. Answers include page citations."
+# ------------------------------------------------------------------ UI helpers
+def render_hero() -> None:
+    """Render landing hero badge, gradient headline, and subtitle."""
+    st.markdown(
+        """
+        <section class="rag-hero">
+          <div class="rag-badge">LangGraph &middot; Hybrid RAG &middot; RAGAs-evaluated</div>
+          <h1 class="rag-headline">
+            Ask your <span class="rag-gradient-text">PDFs</span> anything
+          </h1>
+          <p class="rag-subtitle">
+            Upload any PDFs and ask questions with hybrid search, reranking, and a self-correcting LangGraph agent. Answers cite the exact file and page. Benchmarked on research papers.
+          </p>
+        </section>
+        """,
+        unsafe_allow_html=True,
     )
 
-    col_sample, col_upload = st.columns(2, gap="large")
+
+def render_metrics() -> None:
+    """Render evaluation metrics strip and dataset caption."""
+    st.markdown(
+        """
+        <div class="rag-metrics">
+          <div class="rag-stat-card">
+            <div class="rag-stat-value">0.854</div>
+            <div class="rag-stat-label">Recall@5</div>
+          </div>
+          <div class="rag-stat-card">
+            <div class="rag-stat-value">0.823</div>
+            <div class="rag-stat-label">MRR</div>
+          </div>
+          <div class="rag-stat-card">
+            <div class="rag-stat-value">6/6</div>
+            <div class="rag-stat-label">Traps abstained</div>
+          </div>
+        </div>
+        <p class="rag-metrics-caption">Retrieval metrics (hybrid + rerank) &middot; 30 questions over 5 arXiv papers.</p>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_features() -> None:
+    """Render 2x2 capability grid below the metrics strip."""
+    st.markdown(
+        """
+        <div class="rag-feature-grid">
+          <div class="rag-feature-card">
+            <div class="rag-feature-title">&#x1F50D; Hybrid Search</div>
+            <p class="rag-feature-desc">BM25 + dense vectors fused with Reciprocal Rank Fusion (RRF).</p>
+          </div>
+          <div class="rag-feature-card">
+            <div class="rag-feature-title">&#x2696;&#xFE0F; CrossEncoder Reranking</div>
+            <p class="rag-feature-desc">Confidence-gated ms-marco reranker filters weak chunks.</p>
+          </div>
+          <div class="rag-feature-card">
+            <div class="rag-feature-title">&#x1F504; Self-Correcting Agent</div>
+            <p class="rag-feature-desc">Condenses follow-ups, rewrites weak queries, retries, or abstains.</p>
+          </div>
+          <div class="rag-feature-card">
+            <div class="rag-feature-title">&#x1F4CE; Verified Citations</div>
+            <p class="rag-feature-desc">Citations are checked against the pages actually retrieved.</p>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_trace(trace: list[dict]) -> str:
+    """Build HTML for the vertical agent trace timeline."""
+    rows: list[str] = []
+    for entry in trace:
+        step = str(entry.get("step", "step")).lower()
+        badge_cls = STEP_BADGE_CLASSES.get(step, "rag-step-condense")
+        detail = html.escape(str(entry.get("detail", "")))
+        rows.append(
+            '<div class="rag-trace-row">'
+            f'<span class="rag-step-badge {badge_cls}">{html.escape(step)}</span>'
+            f'<span class="rag-trace-detail">{detail}</span>'
+            "</div>"
+        )
+    return '<div class="rag-timeline">' + "".join(rows) + "</div>"
+
+
+def render_citation_chips(citations: list[dict]) -> None:
+    """Render rounded citation chips directly below the answer."""
+    if not citations:
+        return
+    chips = "".join(
+        f'<span class="rag-chip">{html.escape(_short_name(c["source"]))} &middot; p.{int(c["page"])}</span>'
+        for c in citations
+    )
+    st.markdown(f'<div class="rag-chips">{chips}</div>', unsafe_allow_html=True)
+
+
+def render_footer() -> None:
+    """Render compact centered footer on both screens."""
+    author = html.escape(AUTHOR_NAME)
+    url = html.escape(GITHUB_URL, quote=True)
+    st.markdown(
+        f'<div class="rag-footer">Built by {author} &middot; '
+        f'<a href="{url}" target="_blank" rel="noopener noreferrer">GitHub</a></div>',
+        unsafe_allow_html=True,
+    )
+
+
+# ------------------------------------------------------------------ screens
+def setup_screen(base: RAGEngine) -> None:
+    """Render Stage 1: landing hero, sample vs upload cards, metrics, and features."""
+    render_hero()
+
+    col_sample, col_upload = st.columns(2, gap="medium")
 
     with col_sample:
-        st.subheader("Option A: Sample Research Papers")
-        for label in SAMPLE_LABELS.values():
-            st.markdown(f"- {label}")
-        if st.button("Try with sample papers", type="primary", use_container_width=True):
-            st.session_state.mode = "sample"
-            st.session_state.agent = RAGAgent(base)
-            st.session_state.stage = "chat"
-            st.session_state.messages = []
-            st.session_state.message_meta = {}
-            st.rerun()
-
-    with col_upload:
-        st.subheader("Option B: Upload Your Own PDFs")
-        uploads = st.file_uploader(
-            "Upload up to 5 PDFs (max 20 MB each)",
-            type="pdf",
-            accept_multiple_files=True,
-            key=f"setup_uploads_{st.session_state.setup_uploader_nonce}",
-        )
-        if st.button("Process documents", use_container_width=True):
-            if not uploads:
-                st.warning("Select at least one PDF first.")
-            else:
-                # Deduplicate within the selection and skip already-indexed PDFs.
-                existing = (
-                    set(_doc_chunk_counts(st.session_state.session_engine))
-                    if st.session_state.session_engine is not None
-                    else set()
-                )
-                seen: set[str] = set()
-                unique_new: list = []
-                dupes: list[str] = []
-                for f in uploads:
-                    fname = Path(f.name).name
-                    if fname in seen or fname in existing:
-                        dupes.append(fname)
-                        continue
-                    seen.add(fname)
-                    unique_new.append(f)
-
-                if dupes:
-                    st.info(f"Already indexed (skipped): {', '.join(dict.fromkeys(dupes))}")
-
-                if unique_new:
-                    if len(existing) + len(unique_new) > MAX_UPLOAD_FILES:
-                        st.error(
-                            f"Maximum {MAX_UPLOAD_FILES} PDFs allowed per session "
-                            f"(currently {len(existing)} indexed)."
-                        )
-                    else:
-                        err = _validate_uploads(unique_new)
-                        if err:
-                            st.error(err)
-                        else:
-                            session_engine, _ = _ensure_upload_agent(base)
-                            new_rows = ingest_files(unique_new, session_engine)
-                            st.session_state.upload_summary.extend(new_rows)
-                            st.session_state.setup_uploader_nonce += 1
-                            st.rerun()
-
-        summary = st.session_state.upload_summary
-        if summary:
-            table_rows = [
-                {
-                    "File": r["File"],
-                    "Pages": r["Pages"],
-                    "Chunks": r["Chunks"] if r["Chunks"] > 0 else "0 (No text)",
-                }
-                for r in summary
-            ]
-            st.table(table_rows)
-            for r in summary:
-                if r["Chunks"] == 0:
-                    st.warning(f"`{r['File']}`: No extractable text (scanned PDF?)")
-
-            valid_docs = sum(1 for r in summary if r["Chunks"] > 0)
-            if st.button(
-                "Start chatting",
-                type="primary",
-                disabled=(valid_docs == 0),
-                use_container_width=True,
-            ):
-                st.session_state.mode = "upload"
+        with st.container(key="opt_sample"):
+            pills_html = "".join(
+                f'<span class="rag-sample-pill">{html.escape(label)}</span>'
+                for label in SAMPLE_LABELS.values()
+            )
+            st.markdown(
+                """
+                <div class="rag-card-head">
+                  <span class="rag-card-icon">&#x1F4DA;</span>
+                  <h3 class="rag-card-title">Try sample papers</h3>
+                </div>
+                <p class="rag-card-desc">Explore 5 pre-indexed arXiv papers right away with curated example prompts.</p>
+                """
+                + f'<div class="rag-sample-pills">{pills_html}</div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("Try with sample papers", type="primary", width="stretch"):
+                st.session_state.mode = "sample"
+                st.session_state.agent = RAGAgent(base)
                 st.session_state.stage = "chat"
                 st.session_state.messages = []
                 st.session_state.message_meta = {}
                 st.rerun()
+
+    with col_upload:
+        with st.container(key="opt_upload"):
+            st.markdown(
+                """
+                <div class="rag-card-head">
+                  <span class="rag-card-icon">&#x1F4C4;</span>
+                  <h3 class="rag-card-title">Upload your own PDFs</h3>
+                </div>
+                <p class="rag-card-desc">Ingest up to 5 PDFs (20 MB each) into an isolated in-memory session index.</p>
+                """,
+                unsafe_allow_html=True,
+            )
+            uploads = st.file_uploader(
+                "Upload PDF files (max 5 files, 20 MB each)",
+                type="pdf",
+                accept_multiple_files=True,
+                label_visibility="collapsed",
+                key=f"setup_uploads_{st.session_state.setup_uploader_nonce}",
+            )
+            process_clicked = st.button("Process documents", width="stretch")
+
+    if process_clicked or st.session_state.upload_summary:
+        with st.container(key="upload_status_card"):
+            if process_clicked:
+                if not uploads:
+                    st.warning("Select at least one PDF first.")
+                else:
+                    existing = (
+                        set(_doc_chunk_counts(st.session_state.session_engine))
+                        if st.session_state.session_engine is not None
+                        else set()
+                    )
+                    seen: set[str] = set()
+                    unique_new: list = []
+                    dupes: list[str] = []
+                    for f in uploads:
+                        fname = Path(f.name).name
+                        if fname in seen or fname in existing:
+                            dupes.append(fname)
+                            continue
+                        seen.add(fname)
+                        unique_new.append(f)
+
+                    if dupes:
+                        st.info(f"Already indexed (skipped): {', '.join(dict.fromkeys(dupes))}")
+
+                    if unique_new:
+                        if len(existing) + len(unique_new) > MAX_UPLOAD_FILES:
+                            st.error(
+                                f"Maximum {MAX_UPLOAD_FILES} PDFs allowed per session "
+                                f"(currently {len(existing)} indexed)."
+                            )
+                        else:
+                            err = _validate_uploads(unique_new)
+                            if err:
+                                st.error(err)
+                            else:
+                                session_engine, _ = _ensure_upload_agent(base)
+                                new_rows = ingest_files(unique_new, session_engine)
+                                st.session_state.upload_summary.extend(new_rows)
+                                st.session_state.setup_uploader_nonce += 1
+                                st.rerun()
+
+            summary = st.session_state.upload_summary
+            if summary:
+                table_rows = [
+                    {
+                        "File": r["File"],
+                        "Pages": r["Pages"],
+                        "Chunks": r["Chunks"] if r["Chunks"] > 0 else "0 (No text)",
+                    }
+                    for r in summary
+                ]
+                st.table(
+                    table_rows,
+                    alt="Summary of uploaded PDFs showing file name, page count, and extracted chunks",
+                )
+                for r in summary:
+                    if r["Chunks"] == 0:
+                        st.warning(f"`{r['File']}`: No extractable text (scanned PDF?)")
+
+                valid_docs = sum(1 for r in summary if r["Chunks"] > 0)
+                if st.button(
+                    "Start chatting",
+                    type="primary",
+                    disabled=(valid_docs == 0),
+                    width="stretch",
+                ):
+                    st.session_state.mode = "upload"
+                    st.session_state.stage = "chat"
+                    st.session_state.messages = []
+                    st.session_state.message_meta = {}
+                    st.rerun()
+
+    render_metrics()
+    render_features()
+    render_footer()
 
 
 def sidebar(agent: RAGAgent):
     """Render chat sidebar with documents, upload controls, key override, and quota."""
     engine = agent.engine
     with st.sidebar:
-        st.header("Documents")
+        st.markdown('<div class="rag-sidebar-label">Documents</div>', unsafe_allow_html=True)
         counts = _doc_chunk_counts(engine)
         if counts:
             for src in sorted(counts):
                 label = _short_name(src)
+                c1, c2 = st.columns([5, 1], vertical_alignment="center")
+                c1.markdown(
+                    f'<div class="rag-doc-row">'
+                    f'<div class="rag-doc-name">{html.escape(label)}</div>'
+                    f'<div class="rag-doc-meta">{counts[src]} chunks</div>'
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
                 if st.session_state.mode == "upload":
-                    c1, c2 = st.columns([5, 1])
-                    c1.markdown(f"**{label}** ({counts[src]} chunks)")
-                    if c2.button("✕", key=f"rm_{src}", help=f"Remove {src}"):
+                    if c2.button("", icon=":material/close:", key=f"rm_{src}", help=f"Remove {src}"):
                         engine.collection.delete(where={"source": src})
                         engine.refresh_index()
                         st.rerun()
-                else:
-                    st.markdown(f"- **{label}** ({counts[src]} chunks)")
         else:
             st.caption("No documents currently indexed.")
 
@@ -336,13 +518,15 @@ def sidebar(agent: RAGAgent):
                 getattr(st, kind)(text)
                 st.session_state.sidebar_notice = None
 
+            st.markdown('<div class="rag-sidebar-label">Add more PDFs</div>', unsafe_allow_html=True)
             more_files = st.file_uploader(
                 "Add more PDFs",
                 type="pdf",
                 accept_multiple_files=True,
+                label_visibility="collapsed",
                 key=f"add_more_pdfs_{st.session_state.add_uploader_nonce}",
             )
-            if more_files and st.button("Process added PDFs", use_container_width=True):
+            if more_files and st.button("Process added PDFs", width="stretch"):
                 existing = set(counts)
                 seen: set[str] = set()
                 new_files: list = []
@@ -394,21 +578,19 @@ def sidebar(agent: RAGAgent):
                         st.session_state.add_uploader_nonce += 1
                         st.rerun()
 
-        st.divider()
-        if st.button("Switch to sample papers / upload mode", use_container_width=True):
-            _reset_to_setup()
-            st.rerun()
-
-        if st.button("Clear chat", use_container_width=True):
+        st.markdown('<div class="rag-sidebar-label">Session</div>', unsafe_allow_html=True)
+        if st.button("Clear chat", width="stretch"):
             st.session_state.messages = []
             st.session_state.message_meta = {}
             st.rerun()
 
+        st.markdown('<div class="rag-sidebar-label">API &amp; Quota</div>', unsafe_allow_html=True)
         st.text_input(
-            "GEMINI_API_KEY (optional)",
+            "Your Gemini API key (optional)",
             key="custom_api_key",
             type="password",
-            placeholder="Uses env / secrets if blank",
+            placeholder="Optional",
+            help="If left blank, the app uses the server's key.",
         )
 
         quota_slot = st.empty()
@@ -425,49 +607,72 @@ def sidebar(agent: RAGAgent):
     return quota_slot
 
 
-def render_answer(answer: str, meta: dict) -> None:
-    """Render assistant answer, conditional Sources expander, abstention note, and caption."""
-    st.markdown(answer)
+def render_answer(answer: str, meta: dict, show_trace: bool = True) -> None:
+    """Render optional collapsed trace, answer body, citation chips, Sources, and caption."""
+    trace = meta.get("trace") or []
+    if show_trace and trace:
+        with st.expander(f"Agent trace ({len(trace)} steps)", expanded=False):
+            st.markdown(render_trace(trace), unsafe_allow_html=True)
+
     intent = meta.get("intent", "unknown")
     citations = meta.get("citations") or []
+    known_sources = [c["source"] for c in citations]
+    agent_obj = st.session_state.get("agent")
+    if agent_obj is not None:
+        known_sources.extend((m or {}).get("source", "") for m in agent_obj.engine.all_metas)
+    st.markdown(_shorten_display_filenames(answer, known_sources))
 
-    if intent != "chitchat":
+    if intent != "chitchat" and citations:
+        render_citation_chips(citations)
         with st.expander(f"Sources ({len(citations)})"):
-            if citations:
-                for cit in citations:
-                    st.markdown(
-                        f"**{_short_name(cit['source'])}** — Page {cit['page']} "
-                        f"(score: `{cit['score']:.2f}`)"
-                    )
-                    st.caption(_trim_snippet(cit["snippet"]))
-            else:
-                st.caption("No verified citations matched this response.")
+            for cit in citations:
+                st.markdown(
+                    f"**{_short_name(cit['source'])}** — Page {cit['page']} "
+                    f"(score: `{cit['score']:.2f}`)"
+                )
+                st.caption(_trim_snippet(cit["snippet"]))
 
     if meta.get("abstained"):
-        st.info("No confident answer found in your documents.")
+        st.markdown(
+            '<div class="rag-abstention">No confident answer found in your documents.</div>',
+            unsafe_allow_html=True,
+        )
 
-    st.caption(f"Intent: {intent} · Latency: {meta.get('latency_s', 0.0)}s")
+    st.markdown(
+        f'<div class="rag-meta-caption">Intent: {html.escape(str(intent))} &middot; '
+        f'Latency: {meta.get("latency_s", 0.0)}s</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def chat_screen(agent: RAGAgent) -> None:
-    """Render Stage 2: chat history, empty-state examples/hints, and live agent execution."""
+    """Render Stage 2: top bar, chat bubbles, starter pills, and live agent execution."""
     quota_slot = sidebar(agent)
+    doc_count = len(_doc_chunk_counts(agent.engine))
+    mode_badge = (
+        "Sample papers"
+        if st.session_state.mode == "sample"
+        else f"Your documents · {doc_count} file{'s' if doc_count != 1 else ''}"
+    )
 
-    mode_tag = "Sample Papers" if st.session_state.mode == "sample" else "Uploaded PDFs (Session)"
-    title_col, home_col = st.columns([6, 1])
-    with title_col:
-        st.title("RAG-Agent")
-        st.caption(f"Mode: {mode_tag}")
-    with home_col:
-        st.write("")
-        if st.button("🏠 Home", use_container_width=True):
+    bar_col, reset_col = st.columns([5.2, 1.3], vertical_alignment="center")
+    with bar_col:
+        st.markdown(
+            f'<div class="rag-topbar">'
+            f'<span class="rag-brand">RAG-Agent</span>'
+            f'<span class="rag-mode-badge">{html.escape(mode_badge)}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    with reset_col:
+        if st.button("New session", icon=":material/restart_alt:", width="stretch"):
             _reset_to_setup()
             st.rerun()
 
     for idx, msg in enumerate(st.session_state.messages):
         with st.chat_message(msg["role"]):
             if msg["role"] == "assistant" and idx in st.session_state.message_meta:
-                render_answer(msg["content"], st.session_state.message_meta[idx])
+                render_answer(msg["content"], st.session_state.message_meta[idx], show_trace=True)
             else:
                 st.markdown(msg["content"])
 
@@ -475,47 +680,72 @@ def chat_screen(agent: RAGAgent) -> None:
     if not st.session_state.messages and not st.session_state.pending_question:
         with empty_hint_slot.container():
             if st.session_state.mode == "sample":
-                st.markdown("**Try an example question:**")
-                for i, (q_text, tag) in enumerate(EXAMPLE_QUESTIONS):
-                    btn_label = f"{tag}: {q_text}" if tag else q_text
-                    if st.button(btn_label, key=f"ex_{i}", use_container_width=True):
-                        st.session_state.pending_question = q_text
-                        st.rerun()
+                st.caption("Try an example question:")
+                with st.container(horizontal=True, wrap=True, gap="small", key="example_pills"):
+                    for i, (q_text, tag) in enumerate(EXAMPLE_QUESTIONS):
+                        btn_label = f"[trap] {q_text}" if tag else q_text
+                        if st.button(btn_label, key=f"ex_{i}", width="content"):
+                            st.session_state.pending_question = q_text
+                            st.rerun()
             else:
-                st.info("Ask about a specific detail, or compare two documents.")
+                st.markdown(
+                    '<div class="rag-hint-card">'
+                    "Ask about a specific detail, or compare two documents."
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
 
     if st.session_state.question_count >= MAX_QUESTIONS_PER_SESSION:
         st.warning(
             f"Session limit of {MAX_QUESTIONS_PER_SESSION} questions reached to protect API quota. "
             "Refresh the page to start a new session."
         )
+        render_footer()
         return
 
     typed = st.chat_input("Ask a question about your documents...")
     question = typed or st.session_state.pending_question
     st.session_state.pending_question = None
+
     if not question:
+        render_footer()
         return
 
-    # Clear starter prompts as soon as a question is submitted.
     empty_hint_slot.empty()
-
     previous_messages = list(st.session_state.messages)
 
     with st.chat_message("user"):
         st.markdown(question)
 
     with st.chat_message("assistant"):
+        live_trace: list[dict] = []
         with st.status("Thinking...", expanded=True) as status:
+            trace_slot = st.empty()
+
             def on_step(step_info: dict) -> None:
-                status.write(f"**[{step_info['step']}]** {step_info['detail']}")
+                live_trace.append(step_info)
+                trace_slot.markdown(render_trace(live_trace), unsafe_allow_html=True)
 
             try:
+                t0 = time.perf_counter()
                 result = agent.run(question, history=previous_messages, on_step=on_step)
-                status.update(label="Done", state="complete", expanded=False)
+                elapsed = time.perf_counter() - t0
+                logger.info(
+                    "agent.run finished in %.2fs (mode=%s, intent=%s, abstained=%s)",
+                    elapsed,
+                    st.session_state.mode,
+                    result.get("intent", "unknown"),
+                    result.get("abstained", False),
+                )
+                status.update(
+                    label=f"Agent trace ({len(live_trace)} steps)",
+                    state="complete",
+                    expanded=False,
+                )
             except Exception as err:
                 status.update(label="Error", state="error", expanded=False)
                 st.error(f"Could not complete request: {err}")
+                render_footer()
                 return
 
         answer = result.get("answer", "")
@@ -524,8 +754,9 @@ def chat_screen(agent: RAGAgent) -> None:
             "abstained": result.get("abstained", False),
             "latency_s": result.get("latency_s", 0.0),
             "intent": result.get("intent", "unknown"),
+            "trace": list(live_trace),
         }
-        render_answer(answer, meta)
+        render_answer(answer, meta, show_trace=False)
 
     st.session_state.messages.append({"role": "user", "content": question})
     assistant_idx = len(st.session_state.messages)
@@ -535,15 +766,21 @@ def chat_screen(agent: RAGAgent) -> None:
     quota_slot.caption(
         f"Questions used: {st.session_state.question_count}/{MAX_QUESTIONS_PER_SESSION}"
     )
+    render_footer()
 
 
 def main() -> None:
-    st.set_page_config(page_title="RAG-Agent", layout="wide")
+    st.set_page_config(
+        page_title="RAG-Agent · Ask your PDFs",
+        page_icon=":material/auto_stories:",
+        layout="wide",
+    )
+    load_css()
     _init_state()
 
     active_key = _resolve_api_key(st.session_state.custom_api_key)
     if not active_key:
-        st.title("RAG-Agent")
+        render_hero()
         st.info(
             "No `GEMINI_API_KEY` found in the environment or `st.secrets`. "
             "Enter a `GEMINI_API_KEY` below to initialize the engine."
@@ -552,6 +789,7 @@ def main() -> None:
         if entered:
             st.session_state.custom_api_key = entered
             st.rerun()
+        render_footer()
         return
 
     os.environ["GEMINI_API_KEY"] = active_key
