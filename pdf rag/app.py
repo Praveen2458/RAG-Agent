@@ -1,6 +1,11 @@
 """Two-stage Streamlit chat UI for the LangGraph Corrective RAG Agent."""
 from __future__ import annotations
 
+# Uncomment these two lines ONLY if Streamlit Community Cloud raises an
+# "unsupported version of sqlite3" error (and uncomment pysqlite3-binary in requirements.txt).
+# __import__("pysqlite3")
+# import sys; sys.modules["sqlite3"] = sys.modules.pop("pysqlite3")
+
 import copy
 import html
 import logging
@@ -102,22 +107,33 @@ def _trim_snippet(text: str, max_chars: int = 180) -> str:
 
 
 def _resolve_api_key(custom_key: str = "") -> str:
-    """Resolve GEMINI_API_KEY from custom input, environment, or st.secrets."""
+    """Resolve GEMINI_API_KEY in order: sidebar input, st.secrets, then environment."""
     if custom_key.strip():
         return custom_key.strip()
-    env_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if env_key:
-        return env_key
     try:
-        return str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+        secret_key = str(st.secrets["GEMINI_API_KEY"]).strip()
+        if secret_key:
+            return secret_key
     except Exception:
-        return ""
+        pass
+    return os.environ.get("GEMINI_API_KEY", "").strip()
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def load_base_engine() -> RAGEngine:
-    """Load the shared embedder, reranker, Gemini client, and persistent rag_db once."""
-    return RAGEngine(llm_models=LLM_MODELS)
+    """Load shared models/client once and build the sample index on first startup if empty."""
+    base = RAGEngine(llm_models=LLM_MODELS)
+    if base.collection.count() == 0:
+        pdfs_dir = Path(__file__).resolve().parent / "pdfs"
+        with st.spinner("Building sample index (first startup only)..."):
+            for pdf_path in sorted(pdfs_dir.glob("*.pdf")):
+                ingest_pdf(
+                    pdf_path,
+                    collection=base.collection,
+                    embedder=base.embedder,
+                )
+            base.refresh_index()
+    return base
 
 
 def _init_state() -> None:
