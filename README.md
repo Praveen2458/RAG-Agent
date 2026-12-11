@@ -41,6 +41,7 @@ flowchart LR
 - `pdf rag/rag_engine.py` — Reusable `RAGEngine` supporting `dense`, `hybrid` (ChromaDB + `BM25Okapi` via Reciprocal Rank Fusion), and `hybrid_rerank` (`CrossEncoder` `ms-marco-MiniLM-L6-v2`) retrieval modes, live `refresh_index()`, deterministic `temperature=0.0` generation, and Gemini model fallback.
 - `pdf rag/query.py` — Interactive CLI wrapper on top of `RAGEngine`.
 - `pdf rag/agent.py` — **LangGraph** stateful agent (`condense → plan → retrieve → grade → generate / rewrite / abstain / chitchat`) with follow-up condensation, comparison decomposition, calibrated confidence gating (`min_rerank_score = -2.0`), non-regressing query rewriting, and verified `(source, Page)` citations.
+- `pdf rag/app.py` — **Streamlit** chat UI with live agent trace (`st.status`), verified `Sources` expander, sidebar PDF list, optional `GEMINI_API_KEY` override, and 20-question session quota guard.
 - `pdf rag/evaluate.py` & `pdf rag/eval_dataset.json` — 30-question evaluation suite (8 exact, 6 paraphrase, 6 multi-paper comparison, 4 follow-up with history, 6 traps: 4 in-domain + 2 out-of-domain) scoring retrieval metrics and **RAGAs** (`faithfulness`, `context_recall`).
 
 ## Quickstart
@@ -64,6 +65,16 @@ python "pdf rag\agent.py"
 # 5. Run full evaluation (outputs saved to pdf rag/results/)
 python "pdf rag\evaluate.py"
 ```
+
+## Run the UI
+
+```powershell
+streamlit run "pdf rag/app.py"
+```
+
+The Streamlit app starts on a two-option setup screen:
+- **Sample papers:** Queries the pre-indexed 5 arXiv papers in `pdf rag/rag_db/` with clickable example prompts and a trap question.
+- **Upload your own PDFs:** Ingests up to 5 PDFs (max 20 MB each) into a per-session in-memory Chroma collection (`EphemeralClient`), keeping uploads isolated per session without modifying `pdf rag/rag_db/`.
 
 ## Corpus
 
@@ -122,4 +133,5 @@ Evaluated across **30 test cases** (24 answerable + 6 unanswerable traps: 4 in-d
 - Use the stronger Gemini model first for final answer generation and keep the lite model for `condense`/`plan`/`rewrite` steps.
 - De-hyphenation can incorrectly merge real compound words split across lines (e.g., `self-attention` becomes `selfattention`).
 - Add a held-out evaluation set and unit tests for the chunker, citation verifier, and router.
-- Streamlit UI (planned).
+- Broad summary questions can retrieve narrow sections; a future `overview` intent could target abstract/introduction pages.
+- The `-2.0` confidence threshold was calibrated on arXiv papers; abstention behavior may differ on other document types.
